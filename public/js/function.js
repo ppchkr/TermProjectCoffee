@@ -1,107 +1,125 @@
+// function.js (ยืนยันว่าใช้เวอร์ชันนี้ ที่มี console.log ด้านใน)
 
 export function updateOrderSummary(coffee, options) {
     const orderSummaryText = document.getElementById('order-summary-text');
-    const totalPrice = document.getElementById('total-price');
+    const totalPriceSpan = document.getElementById('total-price');
 
-    
-    // คำนวณราคาเพิ่มเติม
+    if (!coffee || !orderSummaryText || !totalPriceSpan) {
+        console.error("Missing elements for order summary update.");
+        return;
+    }
+
     let extraPrice = 0;
-    
-    // ข้ามการคำนวณสำหรับ water หรือสินค้าที่ไม่ใช่กาแฟ
     if (coffee.category !== 'other') {
         if (options.temperature === 'cold') extraPrice += 10;
+        if (options.temperature === 'blend') extraPrice += 15;
         if (options.shot === '1') extraPrice += 10;
         if (options.shot === '2') extraPrice += 20;
     }
-    
-    // สร้างข้อความสรุปออเดอร์
+
     let summary = `${coffee.name}`;
-    
-    // เพิ่มตัวเลือกเฉพาะสำหรับกาแฟ
     if (coffee.category !== 'other') {
-        let temp = '';
-        if (options.temperature === 'hot') temp = 'ร้อน';
-        if (options.temperature === 'cold') temp = 'เย็น';
+        let tempLabel = '';
+        switch (options.temperature) {
+            case 'hot': tempLabel = 'ร้อน'; break;
+            case 'cold': tempLabel = 'เย็น'; break;
+            case 'blend': tempLabel = 'ปั่น'; break;
+        }
+        let beansLabel = '';
+        switch (options.beans) {
+            case 'house': beansLabel = 'เมล็ดประจำร้าน'; break;
+            case 'arabica': beansLabel = 'เมล็ดคั่วเข้ม'; break;
+            case 'robusta': beansLabel = 'เมล็ดคั่วกลาง'; break;
+            case 'blend': beansLabel = 'เมล็ดคั่วอ่อน'; break;
+        }
+        let sweetnessLabel = '';
+        switch (options.sweetness) {
+            case 'normal': sweetnessLabel = 'หวานปกติ'; break;
+            case 'less': sweetnessLabel = 'หวานน้อย'; break;
+            case 'more': sweetnessLabel = 'หวานมาก'; break;
+            case 'none': sweetnessLabel = 'ไม่หวาน'; break;
+        }
+        let shotLabel = '';
+        if (options.shot === '1') shotLabel = 'เพิ่ม 1 ช็อต';
+        if (options.shot === '2') shotLabel = 'เพิ่ม 2 ช็อต';
         
-        let beans = '';
-        if (options.beans === 'house') beans = 'เมล็ดประจำร้าน';
-        if (options.beans === 'arabica') beans = 'เมล็ดคั่วเข้ม';
-        if (options.beans === 'robusta') beans = 'เมล็ดคั่วกลาง';
-        if (options.beans === 'blend') beans = 'เมล็ดคั่วอ่อน';
-        
-        let sweetness = '';
-        if (options.sweetness === 'normal') sweetness = 'หวานปกติ';
-        if (options.sweetness === 'less') sweetness = 'หวานน้อย';
-        if (options.sweetness === 'more') sweetness = 'หวานมาก';
-        if (options.sweetness === 'none') sweetness = 'ไม่หวาน';
-        
-        let shot = '';
-        if (options.shot === '1') shot = '+ 1 ช็อต';
-        if (options.shot === '2') shot = '+ 2 ช็อต';
-        
-        summary += ` (${temp}, ${beans}, ${sweetness} ${shot})`;
+        let optionDetails = [tempLabel, beansLabel, sweetnessLabel, shotLabel].filter(Boolean).join(', ');
+        if (optionDetails) {
+            summary += ` (${optionDetails})`;
+        }
     }
-    
     orderSummaryText.textContent = summary;
-    totalPrice.textContent = coffee.price + extraPrice;
+    totalPriceSpan.textContent = coffee.price + extraPrice;
 }
 
-export function showToast(message) {
-    // สร้าง toast element ถ้ายังไม่มี
+export function showToast(message, type = 'success', duration = 3000) {
+    console.log('[showToast] Called with:', message, type, duration); // For debugging
     let toast = document.getElementById('toast');
     if (!toast) {
-        toast = document.createElement('div');
-        toast.id = 'toast';
-        toast.className = 'toast';
-        document.body.appendChild(toast);
+        console.error('Toast element #toast not found!');
+        return;
     }
-    
-    // กำหนดข้อความและแสดง toast
+
     toast.textContent = message;
-    toast.classList.add('show');
-    
-    // ซ่อน toast หลังจาก 3 วินาที
-    setTimeout(() => {
+    toast.className = 'toast show'; // Reset classes and add show
+    if (type === 'error') {
+        toast.classList.add('error');
+    } else {
+        toast.classList.remove('error');
+    }
+
+    if (toast.timeoutId) {
+        clearTimeout(toast.timeoutId);
+    }
+
+    toast.timeoutId = setTimeout(() => {
         toast.classList.remove('show');
-    }, 3000);
+    }, duration);
 }
 
 export function updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal) {
     const cartColumn = document.getElementById('cart-column');
-    // ล้างเนื้อหาปัจจุบันในตะกร้า
+
+    if (!cartItemsDiv || !checkoutButton || !cartTotal || !cartColumn) {
+        console.error("Missing elements for cart UI update.");
+        return;
+    }
+
     cartItemsDiv.innerHTML = '';
-    
-    // ถ้าตะกร้าว่าง
+
     if (cart.length === 0) {
         cartItemsDiv.innerHTML = '<div class="empty-cart">ไม่มีรายการในตะกร้า</div>';
         checkoutButton.disabled = true;
+        checkoutButton.classList.add('disabled');
         cartTotal.textContent = '0';
-        cartColumn.style.display = 'none'; 
+        cartColumn.style.display = 'none';
         cartColumn.style.visibility = 'hidden';
         return;
     }
 
-    // มีสินค้าในตะกร้า → เปิดปุ่ม
     checkoutButton.disabled = false;
-    
-    // เพิ่มรายการลงในตะกร้า
-    let total = 0;
-    
+    checkoutButton.classList.remove('disabled');
+    cartColumn.style.display = 'block';
+    cartColumn.style.visibility = 'visible';
+
+    let grandTotal = 0;
+
     cart.forEach((item, index) => {
-        const cartItem = document.createElement('div');
-        cartItem.className = 'cart-item';
-        
+        const itemSubtotal = item.totalPrice * item.quantity;
+        grandTotal += itemSubtotal;
+
+        const cartItemDiv = document.createElement('div');
+        cartItemDiv.className = 'cart-item';
+
         let optionsText = '';
-        
-        // สร้างข้อความตัวเลือกสำหรับกาแฟเท่านั้น
         if (item.coffee.category !== 'other') {
+            // ... (logic สร้าง optionsText เหมือนเดิม)
             let tempText = '';
             switch (item.options.temperature) {
                 case 'hot': tempText = 'ร้อน'; break;
                 case 'cold': tempText = 'เย็น'; break;
                 case 'blend': tempText = 'ปั่น'; break;
             }
-            
             let beansText = '';
             switch (item.options.beans) {
                 case 'house': beansText = 'เมล็ดประจำร้าน'; break;
@@ -109,7 +127,6 @@ export function updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal) {
                 case 'robusta': beansText = 'เมล็ดคั่วกลาง'; break;
                 case 'blend': beansText = 'เมล็ดคั่วอ่อน'; break;
             }
-            
             let sweetnessText = '';
             switch (item.options.sweetness) {
                 case 'normal': sweetnessText = 'หวานปกติ'; break;
@@ -117,41 +134,38 @@ export function updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal) {
                 case 'more': sweetnessText = 'หวานมาก'; break;
                 case 'none': sweetnessText = 'ไม่หวาน'; break;
             }
-            
             let shotText = '';
-            if (item.options.shot === '1') shotText = '+ 1 ช็อต';
-            if (item.options.shot === '2') shotText = '+ 2 ช็อต';
+            if (item.options.shot === '1') shotText = 'เพิ่ม 1 ช็อต';
+            if (item.options.shot === '2') shotText = 'เพิ่ม 2 ช็อต';
             
-            optionsText = `${tempText}, ${beansText}, ${sweetnessText} ${shotText}`;
+            optionsText = [tempText, beansText, sweetnessText, shotText].filter(Boolean).join(', ');
         }
-        
-        cartItem.innerHTML = `
-            <div class="cart-item-info">
-                <div class="cart-item-name">${item.coffee.name}</div>
-                <div class="cart-item-options">${optionsText}</div>
-                <div class="cart-item-price">${item.totalPrice} บาท</div>
+
+        cartItemDiv.innerHTML = `
+            <div class="cart-item-image">
+                <img src="${item.coffee.img}" alt="${item.coffee.name}">
             </div>
-            <button class="remove-item" data-index="${index}">×</button>
+            <div class="cart-item-details">
+                <div class="cart-item-name">${item.coffee.name} (x${item.quantity})</div>
+                <div class="cart-item-options">${optionsText || 'ไม่มีตัวเลือก'}</div>
+            </div>
+            <div class="cart-item-price">${itemSubtotal} บาท</div>
+            <button class="remove-item" data-index="${index}" aria-label="ลบรายการนี้">×</button>
         `;
-        
-        cartItemsDiv.appendChild(cartItem);
-        total += item.totalPrice;
+        cartItemsDiv.appendChild(cartItemDiv);
     });
-    
-    // เพิ่ม event listener สำหรับปุ่มลบ
-    const removeButtons = document.querySelectorAll('.remove-item');
+
+    cartTotal.textContent = grandTotal;
+
+    const removeButtons = cartItemsDiv.querySelectorAll('.remove-item');
     removeButtons.forEach(button => {
         button.addEventListener('click', (e) => {
-            const index = parseInt(e.target.getAttribute('data-index'));
-            cart.splice(index, 1);
-            updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal);
-            showToast('ลบรายการสำเร็จ!');
+            const indexToRemove = parseInt(e.target.getAttribute('data-index'));
+            if (!isNaN(indexToRemove) && indexToRemove >= 0 && indexToRemove < cart.length) {
+                cart.splice(indexToRemove, 1);
+                updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal);
+                showToast('ลบรายการสำเร็จ!');
+            }
         });
     });
-    
-    // อัปเดตรวมทั้งหมด
-    cartTotal.textContent = total;
-    
-    // เปิดใช้งานปุ่มชำระเงิน
-    checkoutButton.classList.remove('disabled');
 }

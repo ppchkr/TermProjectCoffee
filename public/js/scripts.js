@@ -1,18 +1,15 @@
+// scripts.js (ฉบับแก้ไข)
 import { updateOrderSummary, showToast, updateCartUI } from './function.js';
 
 document.addEventListener("DOMContentLoaded", () => {
-    // DOM Elements
-
-    const paymentModal = document.getElementById('payment-modal');
-    const closeModal = document.getElementById('close-modal');
-    const cancelOrder = document.getElementById('cancel-order');
-    const orderSummaryText = document.getElementById('order-summary-text');
-    const totalPrice = document.getElementById('total-price');
+    // DOM Elements (เหมือนเดิม)
+    const closeModalButton = document.getElementById('close-modal');
+    const cancelOrderButton = document.getElementById('cancel-order');
     const addToOrderBtn = document.getElementById('add-to-order');
     const cartItemsDiv = document.getElementById('cart-items');
     const cartTotal = document.getElementById('cart-total');
     const checkoutButton = document.getElementById('checkout-button');
-    const closePayment = document.getElementById('close-payment');
+    const closePaymentSuccessModalButton = document.getElementById('close-payment');
     const categoryFilters = document.querySelectorAll('.category-filter');
     const coffeeItems = document.querySelectorAll('.coffee-item');
     const optionsModal = document.getElementById('options-modal');
@@ -22,15 +19,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const beansOption = document.getElementById('beans-option');
     const sweetnessOption = document.getElementById('sweetness-option');
     const shotOption = document.getElementById('shot-option');
-    const cartColumn = document.getElementById('cart-column');
+    const paymentSuccessModal = document.getElementById('payment-success-modal');
+    const paymentMethodModal = document.getElementById('payment-method-modal');
+    const cancelPaymentButton = document.getElementById('cancel-payment');
+    const closePaymentMethodButton = document.getElementById('close-payment-method');
 
-    
-    
-    let currentCoffee = {
-        name: "Latte",
-        price: 50,
-        category: "coffee"
-    };
+    let currentCoffee = null;
     let currentOptions = {
         temperature: 'hot',
         beans: 'house',
@@ -38,403 +32,303 @@ document.addEventListener("DOMContentLoaded", () => {
         shot: '0'
     };
     let cart = [];
-    
-    // Category filter functionality
+
+    // --- Category filter functionality --- (เหมือนเดิม)
     categoryFilters.forEach(filter => {
         filter.addEventListener('click', () => {
-            // Remove active class from all filters
             categoryFilters.forEach(f => f.classList.remove('active'));
-            // Add active class to clicked filter
             filter.classList.add('active');
-            
             const category = filter.getAttribute('data-category');
-            
-            // Show/hide coffee items based on category
             coffeeItems.forEach(item => {
-                if (category === 'all') {
-                    item.style.display = 'block';
-                } else {
-                    if (item.getAttribute('data-category') === category) {
-                        item.style.display = 'block';
-                    } else {
-                        item.style.display = 'none';
-                    }
-                }
+                item.style.display = (category === 'all' || item.getAttribute('data-category') === category) ? 'block' : 'none';
             });
         });
     });
 
-    // Coffee selection - Show modal
+    // --- Initial Product Stock Display Update --- (เหมือนเดิม)
+    coffeeItems.forEach(item => {
+        const stock = parseInt(item.getAttribute('data-stock'), 10);
+        const name = item.getAttribute('data-name');
+        if (isNaN(stock) || stock <= 0) {
+            item.classList.add('out-of-stock');
+            item.title = `${name} (สินค้าหมด)`;
+            let stockBadge = item.querySelector('.stock-badge');
+            if (!stockBadge) {
+                stockBadge = document.createElement('span');
+                stockBadge.className = 'stock-badge out-of-stock-badge';
+                item.appendChild(stockBadge);
+            }
+            stockBadge.textContent = 'สินค้าหมด';
+        } else {
+            item.classList.remove('out-of-stock');
+            const stockBadge = item.querySelector('.stock-badge.out-of-stock-badge');
+            if (stockBadge) stockBadge.remove();
+        }
+    });
+
+    // --- Coffee selection - Show modal --- (เหมือนเดิม)
     coffeeItems.forEach(item => {
         item.addEventListener('click', () => {
-            cartColumn.style.display = 'block'; 
-            cartColumn.style.visibility = 'visible'; 
-            const id = item.getAttribute('data-id');
+            const stock = parseInt(item.getAttribute('data-stock'), 10);
             const name = item.getAttribute('data-name');
+
+            if (item.classList.contains('out-of-stock') || isNaN(stock) || stock <= 0) {
+                showToast(`${name} สินค้าหมดสต็อกแล้วค่ะ`, 'error', 3000);
+                return;
+            }
+            
+            const cartColumnElement = document.getElementById('cart-column');
+            if(cartColumnElement) {
+                cartColumnElement.style.display = 'block';
+                cartColumnElement.style.visibility = 'visible';
+            }
+
+            const id = item.getAttribute('data-id');
             const price = parseInt(item.getAttribute('data-price'));
             const category = item.getAttribute('data-category');
             const img = item.getAttribute('data-img');
-            
-            
-            currentCoffee = { id, name, price, category, img };
-            
-            // Reset options with temperature based on item category
+            currentCoffee = { id, name, price, category, img, stock };
+
             currentOptions = {
-                temperature: category === 'hot' ? 'hot' : 'cold',
-                beans: 'house',
-                sweetness: 'normal',
-                shot: '0'
+                temperature: category === 'hot' ? 'hot' : (category === 'other' ? '' : 'cold'),
+                beans: 'house', sweetness: 'normal', shot: '0'
             };
-            
-            // Show/hide option groups based on category
-            if (category === 'other') {
-                temperatureOption.style.display = 'none';
-                beansOption.style.display = 'none';
-                shotOption.style.display = 'none';
-                sweetnessOption.style.display = 'none';
-            } else {
-                temperatureOption.style.display = 'block';
-                beansOption.style.display = 'block';
-                shotOption.style.display = 'block';
-                sweetnessOption.style.display = 'block';
-            }
-            
-            // Reset option selections
+
+            const isOtherCategory = category === 'other';
+            temperatureOption.style.display = isOtherCategory ? 'none' : 'block';
+            beansOption.style.display = isOtherCategory ? 'none' : 'block';
+            shotOption.style.display = isOtherCategory ? 'none' : 'block';
+            sweetnessOption.style.display = isOtherCategory ? 'none' : 'block';
+
             optionItems.forEach(optItem => {
-                const option = optItem.parentElement.getAttribute('data-option');
+                const optionGroup = optItem.parentElement.getAttribute('data-option');
                 const value = optItem.getAttribute('data-value');
-                
-                if (
-                    (option === 'temperature' && value === currentOptions.temperature) ||
-                    (option === 'beans' && value === 'house') ||
-                    (option === 'sweetness' && value === 'normal') ||
-                    (option === 'shot' && value === '0')
-                ) {
-                    optItem.classList.add('selected');
-                } else {
-                    optItem.classList.remove('selected');
-                }
+                const isSelected = (optionGroup === 'temperature' && value === currentOptions.temperature) ||
+                                   (optionGroup === 'beans' && value === currentOptions.beans) ||
+                                   (optionGroup === 'sweetness' && value === currentOptions.sweetness) ||
+                                   (optionGroup === 'shot' && value === currentOptions.shot);
+                optItem.classList.toggle('selected', isSelected);
             });
-            
-            // Update the UI
+
             selectedCoffeeName.textContent = name;
             updateOrderSummary(currentCoffee, currentOptions);
-            
-            // Highlight selected item
-            coffeeItems.forEach(coffeeItem => {
-                coffeeItem.classList.remove('selected');
-            });
+
+            addToOrderBtn.disabled = currentCoffee.stock <= 0;
+            addToOrderBtn.textContent = currentCoffee.stock <= 0 ? 'สินค้าหมด' : 'เพิ่มรายการ';
+
+            coffeeItems.forEach(ci => ci.classList.remove('selected'));
             item.classList.add('selected');
-            
-            // Show modal
             optionsModal.classList.add('active');
         });
     });
 
-    // Close modal
-    closeModal.addEventListener('click', () => {
-        cartColumn.style.display = 'none'; 
-        cartColumn.style.visibility = 'hidden';
+    // --- Options Modal close/cancel logic --- (เหมือนเดิม)
+    const closeOptionsModalAndRefreshCartView = () => {
         optionsModal.classList.remove('active');
-    });
-
-    // Cancel order
-    cancelOrder.addEventListener('click', () => {
-        cartColumn.style.display = 'none'; 
-        cartColumn.style.visibility = 'hidden';
-        optionsModal.classList.remove('active');
-    });
-
-    // Close modal when clicking outside content
+        if (currentCoffee) {
+            const selectedItemVisual = document.querySelector(`.coffee-item[data-id="${currentCoffee.id}"]`);
+            if (selectedItemVisual) selectedItemVisual.classList.remove('selected');
+        }
+        currentCoffee = null;
+        updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal);
+    };
+    closeModalButton.addEventListener('click', closeOptionsModalAndRefreshCartView);
+    cancelOrderButton.addEventListener('click', closeOptionsModalAndRefreshCartView);
     optionsModal.addEventListener('click', (e) => {
         if (e.target === optionsModal) {
-            cartColumn.style.display = 'none'; 
-            cartColumn.style.visibility = 'hidden';
-            optionsModal.classList.remove('active');
+            closeOptionsModalAndRefreshCartView();
         }
     });
 
-    // Close payment modal
-    closePayment.addEventListener('click', () => {
-        cartColumn.style.display = 'none'; 
-        cartColumn.style.visibility = 'hidden';
-        paymentModal.classList.remove('active');
-        // Clear cart after payment
+    // --- Close payment success modal and clear cart --- (เหมือนเดิม)
+    closePaymentSuccessModalButton.addEventListener('click', () => {
+        paymentSuccessModal.classList.remove('active');
         cart = [];
         updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal);
     });
 
-    // Option selection
+    // --- Option selection --- (เหมือนเดิม)
     optionItems.forEach(item => {
         item.addEventListener('click', () => {
             const option = item.parentElement.getAttribute('data-option');
             const value = item.getAttribute('data-value');
-            
-            // Remove selected class from siblings
-            const siblings = item.parentElement.querySelectorAll('.option-item');
-            siblings.forEach(sib => sib.classList.remove('selected'));
-            
-            // Add selected class to clicked item
+            item.parentElement.querySelectorAll('.option-item').forEach(sib => sib.classList.remove('selected'));
             item.classList.add('selected');
-            
-            // Update current options
             currentOptions[option] = value;
-            
-            // Update order summary
-            updateOrderSummary(currentCoffee, currentOptions);
+            if (currentCoffee) updateOrderSummary(currentCoffee, currentOptions);
         });
     });
 
-    // Add to order
+    // --- Add to order (cart) --- (เหมือนเดิม)
     addToOrderBtn.addEventListener('click', () => {
         if (!currentCoffee) {
-            console.error('Coffee item not selected');
+            showToast('กรุณาเลือกสินค้าก่อน', 'error', 3000);
+            return;
+        }
+        if (currentCoffee.stock <= 0) {
+            showToast(`ขออภัย, ${currentCoffee.name} สินค้าหมดสต็อกแล้วค่ะ`, 'error', 3000);
+            addToOrderBtn.disabled = true;
+            addToOrderBtn.textContent = 'สินค้าหมด';
             return;
         }
 
-        // Calculate extra price
         let extraPrice = 0;
-
-        // Skip extras for water or other non-coffee items
         if (currentCoffee.category !== 'other') {
             if (currentOptions.temperature === 'cold') extraPrice += 10;
             if (currentOptions.temperature === 'blend') extraPrice += 15;
             if (currentOptions.shot === '1') extraPrice += 10;
             if (currentOptions.shot === '2') extraPrice += 20;
         }
+        const pricePerUnitWithOptions = currentCoffee.price + extraPrice;
 
-        // Create order item
-        const orderItem = {
-            coffee: currentCoffee,
-            options: {...currentOptions},
-            extraPrice: extraPrice,
-            totalPrice: currentCoffee.price + extraPrice
+        const existingCartItemIndex = cart.findIndex(ci =>
+            ci.coffee.id === currentCoffee.id &&
+            JSON.stringify(ci.options) === JSON.stringify(currentOptions)
+        );
+
+        if (existingCartItemIndex > -1) {
+            if (currentCoffee.stock < (cart[existingCartItemIndex].quantity + 1)) {
+                showToast(`ขออภัย, ${currentCoffee.name} มีสินค้าในสต็อกไม่เพียงพอสำหรับเพิ่มอีก (เหลือ ${currentCoffee.stock} ชิ้น, ในตะกร้ามี ${cart[existingCartItemIndex].quantity} ชิ้นแล้ว)`, 'error', 5000);
+                return;
+            }
+            cart[existingCartItemIndex].quantity += 1;
+        } else {
+            const orderItem = {
+                coffee: { ...currentCoffee }, options: { ...currentOptions },
+                quantity: 1, extraPrice: extraPrice,
+                totalPrice: pricePerUnitWithOptions
+            };
+            cart.push(orderItem);
+        }
+
+        updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal);
+        closeOptionsModalAndRefreshCartView();
+        showToast('เพิ่มรายการสำเร็จ!', 'success', 2000);
+    });
+
+    // --- Checkout - Show payment method modal --- (เหมือนเดิม)
+    checkoutButton.addEventListener('click', () => {
+        if (cart.length === 0) {
+            showToast('ตะกร้าสินค้าว่างเปล่า', 'error', 3000);
+            return;
+        }
+        const paymentMethodTotal = document.getElementById('payment-method-total');
+        let total = cart.reduce((sum, item) => sum + (item.totalPrice * item.quantity), 0);
+        paymentMethodTotal.textContent = total;
+        paymentMethodModal.classList.add('active');
+    });
+
+    // --- Payment method selection --- (เหมือนเดิม)
+    let selectedPaymentMethod = 'cash';
+    const paymentOptions = document.querySelectorAll('.payment-option');
+    const paymentRadios = document.querySelectorAll('input[name="payment-method"]');
+    const promptpaySection = document.querySelector('.promptpay-section');
+    const updatePaymentSelection = (method) => {
+        selectedPaymentMethod = method;
+        paymentOptions.forEach(option => option.classList.toggle('selected', option.getAttribute('data-method') === method));
+        paymentRadios.forEach(radio => radio.checked = ((radio.id === 'cash-option' && method === 'cash') || (radio.id === 'promptpay-option' && method === 'promptpay')));
+        if(promptpaySection) promptpaySection.style.display = method === 'promptpay' ? 'block' : 'none';
+    };
+    paymentOptions.forEach(option => option.addEventListener('click', () => updatePaymentSelection(option.getAttribute('data-method'))));
+    paymentRadios.forEach(radio => radio.addEventListener('change', () => {
+        if (radio.checked) updatePaymentSelection(radio.id === 'cash-option' ? 'cash' : 'promptpay');
+    }));
+    updatePaymentSelection('cash');
+
+    // --- Cancel/Close Payment Method Modal --- (เหมือนเดิม)
+    if(cancelPaymentButton) cancelPaymentButton.addEventListener('click', () => paymentMethodModal.classList.remove('active'));
+    if(closePaymentMethodButton) closePaymentMethodButton.addEventListener('click', () => paymentMethodModal.classList.remove('active'));
+    
+    // --- Confirm payment and send to backend --- (*** เพิ่ม console.log ก่อนเรียก showToast ***)
+    document.getElementById('confirm-payment').addEventListener('click', async () => {
+        if (cart.length === 0) {
+            showToast('ตะกร้าสินค้าว่างเปล่า ไม่สามารถดำเนินการต่อได้', 'error', 3000);
+            return;
+        }
+        paymentMethodModal.classList.remove('active');
+
+        const totalAmount = cart.reduce((sum, item) => sum + (item.totalPrice * item.quantity), 0);
+        const orderPayload = {
+            cart: cart.map(item => ({
+                coffee: { id: item.coffee.id, name: item.coffee.name },
+                options: item.options, quantity: item.quantity,
+            })),
+            paymentMethod: selectedPaymentMethod, total: totalAmount,
+            timestamp: new Date().toISOString()
         };
 
-        // Add to cart
-        cart.push(orderItem);
-
-        // Update the UI
-        updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal);
-
-        // Close modal
-        optionsModal.classList.remove('active');
-
-        // Show success message
-        showToast('เพิ่มรายการสำเร็จ!');
-
-        // Deselect coffee item
-        coffeeItems.forEach(item => {
-            item.classList.remove('selected');
-        });
-    });
-
-    // Checkout - Show payment method selection modal
-    checkoutButton.addEventListener('click', () => {
-        if (cart.length === 0) return;
-
-        // Update payment amount in the payment method modal
-        const paymentMethodTotal = document.getElementById('payment-method-total');
-        let total = 0;
-
-        cart.forEach(item => {
-            total += item.totalPrice;
-        });
-
-        paymentMethodTotal.textContent = total;
-
-        // Show payment method selection modal
-        document.getElementById('payment-method-modal').classList.add('active');
-    });
-
-    // Payment method selection
-    let selectedPaymentMethod = 'cash';
-
-    // Payment method option click handlers
-    const paymentOptions = document.querySelectorAll('.payment-option');
-    paymentOptions.forEach(option => {
-        option.addEventListener('click', () => {
-            // Update selected state visually
-            paymentOptions.forEach(o => o.classList.remove('selected'));
-            option.classList.add('selected');
-            
-            // Set the corresponding radio button
-            const radio = option.querySelector('input[type="radio"]');
-            radio.checked = true;
-            
-            // Update the selected payment method
-            selectedPaymentMethod = option.getAttribute('data-method');
-            
-            // Show or hide PromptPay section based on selection
-            const promptpaySection = document.querySelector('.promptpay-section');
-            if (selectedPaymentMethod === 'promptpay') {
-                promptpaySection.style.display = 'block';
-            } else {
-                promptpaySection.style.display = 'none';
+        try {
+            const response = await fetch('http://localhost:5000/api/order', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(orderPayload)
+            });
+            const responseData = await response.json();
+            if (!response.ok) {
+                const error = new Error(responseData.message || `HTTP error! status: ${response.status}`);
+                error.status = response.status; error.data = responseData; throw error;
             }
-        });
-    });
 
-    // Radio button change handling
-    const paymentRadios = document.querySelectorAll('input[name="payment-method"]');
-    paymentRadios.forEach(radio => {
-        radio.addEventListener('change', () => {
-            if (radio.checked) {
-                const method = radio.id === 'cash-option' ? 'cash' : 'promptpay';
-                selectedPaymentMethod = method;
-                
-                // Update visual selection
-                paymentOptions.forEach(option => {
-                    if (option.getAttribute('data-method') === method) {
-                        option.classList.add('selected');
-                    } else {
-                        option.classList.remove('selected');
-                    }
-                });
-                
-                // Show or hide PromptPay section
-                const promptpaySection = document.querySelector('.promptpay-section');
-                promptpaySection.style.display = method === 'promptpay' ? 'block' : 'none';
-            }
-        });
-    });
-
-    // Cancel payment
-    document.getElementById('cancel-payment').addEventListener('click', () => {
-        document.getElementById('payment-method-modal').classList.remove('active');
-    });
-
-    // Close payment method modal
-    document.getElementById('close-payment').addEventListener('click', () => {
-        document.getElementById('payment-success-modal').classList.remove('active');
-        cart = [];
-        updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal);
-    });
-
-    // Confirm payment
-    document.getElementById('confirm-payment').addEventListener('click', () => {
-        // Close payment method modal
-        document.getElementById('payment-method-modal').classList.remove('active');
-
-        // Populate order details in payment success modal
-        const paymentOrderDetails = document.getElementById('payment-order-details');
-        const paymentTotal = document.getElementById('payment-total');
-        const paymentMethodDisplay = document.getElementById('payment-method-display');
-
-        let orderDetailsHTML = '';
-        let total = 0;
-
-        cart.forEach(item => {
-            let badgesHTML = '';
-            
-            // Create badges for options - Skip for water or other non-coffee items
-            if (item.coffee.category !== 'other') {
-                // Temperature badge
-                let tempLabel = '';
-                switch (item.options.temperature) {
-                    case 'hot': tempLabel = 'ร้อน'; break;
-                    case 'cold': tempLabel = 'เย็น'; break;
+            console.log('✅ Order saved:', responseData);
+            const paymentOrderDetails = document.getElementById('payment-order-details');
+            const paymentTotalSpan = document.getElementById('payment-total');
+            const paymentMethodDisplay = document.getElementById('payment-method-display');
+            let orderDetailsHTML = '';
+            cart.forEach(item => { /* ... (สร้าง HTML เหมือนเดิม) ... */
+                let badgesHTML = '';
+                if (item.coffee.category !== 'other') {
+                    if (item.options.temperature) badgesHTML += `<span class="order-item-badge badge-temp">${item.options.temperature === 'hot' ? 'ร้อน' : 'เย็น'}</span>`;
+                    if (item.options.beans) badgesHTML += `<span class="order-item-badge badge-bean">${item.options.beans}</span>`;
+                    if (item.options.sweetness) badgesHTML += `<span class="order-item-badge badge-sweet">${item.options.sweetness}</span>`;
+                    if (item.options.shot && item.options.shot !== '0') badgesHTML += `<span class="order-item-badge badge-shot">เพิ่ม ${item.options.shot} ช็อต</span>`;
                 }
-                if (tempLabel) {
-                    badgesHTML += `<span class="order-item-badge badge-temp">${tempLabel}</span>`;
-                }
-                
-                // Bean badge
-                let beanLabel = '';
-                switch (item.options.beans) {
-                    case 'house': beanLabel = 'เมล็ดประจำร้าน'; break;
-                    case 'arabica': beanLabel = 'เมล็ดคั่วเข้ม'; break;
-                    case 'robusta': beanLabel = 'เมล็ดคั่วกลาง'; break;
-                    case 'blend': beanLabel = 'เมล็ดคั่วอ่อน'; break;
-                }
-                if (beanLabel) {
-                    badgesHTML += `<span class="order-item-badge badge-bean">${beanLabel}</span>`;
-                }
-                
-                // Sweetness badge
-                let sweetLabel = '';
-                switch (item.options.sweetness) {
-                    case 'normal': sweetLabel = 'หวานปกติ'; break;
-                    case 'less': sweetLabel = 'หวานน้อย'; break;
-                    case 'more': sweetLabel = 'หวานมาก'; break;
-                    case 'none': sweetLabel = 'ไม่หวาน'; break;
-                }
-                if (sweetLabel) {
-                    badgesHTML += `<span class="order-item-badge badge-sweet">${sweetLabel}</span>`;
-                }
-                
-                // Shot badge
-                let shotLabel = '';
-                if (item.options.shot === '1') shotLabel = 'เพิ่ม 1 ช็อต';
-                if (item.options.shot === '2') shotLabel = 'เพิ่ม 2 ช็อต';
-                if (shotLabel) {
-                    badgesHTML += `<span class="order-item-badge badge-shot">${shotLabel}</span>`;
-                }
-            }
-            
-            orderDetailsHTML += `
-                <div class="order-item">
-                    <div class="order-item-image">
-                        <img src="${item.coffee.img}" alt="${item.coffee.name}">
-                    </div>
-                    <div class="order-item-details">
-                        <div class="order-item-name">${item.coffee.name}</div>
-                        <div class="order-item-options">
-                            ${badgesHTML}
+                orderDetailsHTML += `
+                    <div class="order-item">
+                        <div class="order-item-image"><img src="${item.coffee.img}" alt="${item.coffee.name}"></div>
+                        <div class="order-item-details">
+                            <div class="order-item-name">${item.coffee.name} (x${item.quantity})</div>
+                            <div class="order-item-options">${badgesHTML || 'ไม่มีตัวเลือก'}</div>
+                            <div class="order-item-price">${item.totalPrice * item.quantity} บาท</div>
                         </div>
-                        <div class="order-item-price">${item.totalPrice} บาท</div>
-                    </div>
-                </div>
-            `;
+                    </div>`;
+            });
+            if(paymentOrderDetails) paymentOrderDetails.innerHTML = orderDetailsHTML;
+            if(paymentTotalSpan) paymentTotalSpan.textContent = totalAmount;
+            if(paymentMethodDisplay) paymentMethodDisplay.textContent = selectedPaymentMethod === 'cash' ? 'เงินสด' : 'พร้อมเพย์';
+            paymentSuccessModal.classList.add('active');
+
+        } catch (err) {
+            console.error('❌ Error submitting order:', err); // นี่คือบรรทัดที่ Console แสดงใน Screenshot (บรรทัด 271 ในรูปเดิม)
+            console.log('[DEBUG scripts.js] Error object in catch:', JSON.stringify(err, Object.getOwnPropertyNames(err), 2)); // แสดงรายละเอียดของ err object
+
+            let finalErrorMessageToShow = 'เกิดข้อผิดพลาดในการสั่งซื้อ';
+            let finalDuration = 5000;
+
+            if (err.data && err.data.message) {
+                finalErrorMessageToShow = err.data.message;
+            } else if (err.message && !String(err.message).toLowerCase().includes("http error")) {
+                finalErrorMessageToShow = err.message;
+            }
+
+
+            if ((err.status === 400 || err.status === 409)) {
+                 console.log('[DEBUG scripts.js] Error status is 400 or 409.');
+                if (err.data && err.data.product_name) {
+                    console.log('[DEBUG scripts.js] err.data.product_name found:', err.data.product_name);
+                    finalErrorMessageToShow = `ขออภัย, สินค้า "${err.data.product_name}" อาจมีสต็อกไม่เพียงพอ กรุณาตรวจสอบตะกร้าและลองอีกครั้ง`;
+                    finalDuration = 7000;
+                } else {
+                    console.log('[DEBUG scripts.js] err.data.product_name NOT found.');
+                }
+                updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal);
+            } else {
+                console.log('[DEBUG scripts.js] Error status is NOT 400 or 409. Status:', err.status);
+            }
             
-            total += item.totalPrice;
-        });
-
-        paymentOrderDetails.innerHTML = orderDetailsHTML;
-        paymentTotal.textContent = total;
-
-        // Set payment method display
-        paymentMethodDisplay.textContent = selectedPaymentMethod === 'cash' ? 'เงินสด' : 'พร้อมเพย์';
-
-        // Show payment success modal
-        document.getElementById('payment-success-modal').classList.add('active');
-
-        const orderPayload = {
-        cart: cart,  // ส่งรายการทั้งหมด
-        paymentMethod: selectedPaymentMethod,
-        total: total,
-        timestamp: new Date().toISOString()
-    };
-            fetch('http://localhost:5000/api/order', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(orderPayload)
-    })
-    .then(response => {
-        if (!response.ok) throw new Error('ส่งข้อมูลไม่สำเร็จ');
-        return response.json();
-    })
-    .then(data => {
-        console.log('✅ Order saved:', data);
-        // หรือแสดงข้อความสำเร็จเพิ่มก็ได้
-    })
-    .catch(err => {
-        console.error('❌ ส่งข้อมูลไป backend ล้มเหลว:', err);
-        showToast('เกิดข้อผิดพลาดในการส่งข้อมูลไปยังเซิร์ฟเวอร์');
-    });
-    });
-
-    // Close payment success modal
-    document.getElementById('close-payment-success').addEventListener('click', () => {
-        document.getElementById('payment-success-modal').classList.remove('active');
-        // Clear cart after payment
-        cart = [];
-        updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal);
+            console.log(`[DEBUG scripts.js] PRE-showToast: message="${finalErrorMessageToShow}", type="error", duration=${finalDuration}`);
+            showToast(finalErrorMessageToShow, 'error', finalDuration);
+        }
     });
 
     // Initial UI update
     updateCartUI(cart, cartItemsDiv, checkoutButton, cartTotal);
 });
-
