@@ -6,27 +6,19 @@ const OrderSchema = new mongoose.Schema({
   // รหัสคำสั่งซื้อ เช่น ORD001 (จะสร้างอัตโนมัติใน pre-save hook)
   order_id: { type: String, unique: true },
 
-  // รายการสินค้าในคำสั่งซื้อนี้ (สามารถมีหลายรายการ)
-  items: [
+  // << ----- START: แก้ไขส่วน items เป็น items_summary ----- >>
+  // สรุปรายการสินค้าในคำสั่งซื้อนี้ (เพื่อให้ตรงกับที่ routes/order.js บันทึก)
+  items_summary: [
     {
-      // อ้างอิงถึง Product โดยใช้ ObjectId 
-      product_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
-
-      // รายละเอียดของเมนูที่สั่ง
-      menu_name: String,  // ชื่อเมนู
-      price: Number,      // ราคาต่อหน่วย
-      qty: Number,        // จำนวนที่สั่ง
-      subtotal: Number,   // ยอดรวมของรายการนี้ (price * qty)
-
-      // รายการปรับแต่ง เช่น เพิ่มชีส ไม่ใส่หอมใหญ่ ฯลฯ
-      customizations: [
-        {
-          type: { type: String, required: true },  // ประเภทของการปรับแต่ง เช่น 'ท็อปปิ้ง'
-          option: { type: String, required: true } // ตัวเลือกที่เลือก เช่น 'เพิ่มชีส'
-        }
-      ]
+      product_name: String, // ชื่อเมนู
+      quantity: Number,     // จำนวนที่สั่ง
+      price_paid: Number    // ราคาต่อหน่วยที่จ่ายสำหรับรายการนี้ (อาจรวมราคา options แล้ว)
     }
   ],
+  // << ----- END: แก้ไขส่วน items เป็น items_summary ----- >>
+  // หมายเหตุ: หากต้องการ link ไปยัง OrderItem documents โดยตรง สามารถใช้เป็น:
+  // order_items: [{ type: mongoose.Schema.Types.ObjectId, ref: 'OrderItem' }],
+  // และจะต้องปรับ routes/order.js ให้เพิ่ม ObjectId ของ OrderItems ที่สร้างใหม่เข้า array นี้
 
   // ราคารวมทั้งหมดของคำสั่งซื้อนี้
   total_amount: { type: Number, required: true },
@@ -34,7 +26,7 @@ const OrderSchema = new mongoose.Schema({
   // สถานะของคำสั่งซื้อ (กำหนดค่าที่เลือกได้ไว้ล่วงหน้า)
   status: {
     type: String,
-    enum: ['รอดำเนินการ', 'กำลังเตรียม', 'พร้อมรับ', 'เสร็จสมบูรณ์'],
+    enum: ['รอดำเนินการ', 'กำลังเตรียม', 'พร้อมรับ', 'เสร็จสมบูรณ์', 'รอการชำระเงิน', 'สต็อกไม่เพียงพอณตอนตัดจริง', 'ผิดพลาดในการตัดสต็อก'], // เพิ่มสถานะที่เป็นไปได้จาก routes/order.js
     default: 'รอดำเนินการ'
   },
 
@@ -42,7 +34,10 @@ const OrderSchema = new mongoose.Schema({
   order_time: { type: Date, default: Date.now },
 
   // เชื่อมโยงกับการชำระเงิน (payment_id จะอ้างถึง Payment)
-  payment_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment' }
+  payment_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment' },
+
+  // วิธีการชำระเงินที่เลือก (เพิ่มเข้ามาเพื่อให้ตรงกับ routes/order.js ที่มีการบันทึก)
+  payment_method_selected: { type: String }
 
 }, { timestamps: true }); // เพิ่ม createdAt และ updatedAt อัตโนมัติ
 
@@ -55,9 +50,9 @@ OrderSchema.pre('save', async function (next) {
   try {
     // หาเอกสาร counter ที่ใช้เก็บเลขลำดับล่าสุด และเพิ่ม seq ทีละ 1
     const counter = await Counter.findOneAndUpdate(
-      { id: 'order_id' },         // ใช้ id นี้แยกเลขลำดับของ order โดยเฉพาะ
-      { $inc: { seq: 1 } },       // เพิ่มค่า seq ทีละ 1
-      { new: true, upsert: true } // สร้างเอกสารใหม่ถ้ายังไม่มี
+      { id: 'order_id' },          // ใช้ id นี้แยกเลขลำดับของ order โดยเฉพาะ
+      { $inc: { seq: 1 } },        // เพิ่มค่า seq ทีละ 1
+      { new: true, upsert: true }  // สร้างเอกสารใหม่ถ้ายังไม่มี
     );
 
     // สร้าง order_id ในรูปแบบ ORD + ลำดับ เช่น ORD001

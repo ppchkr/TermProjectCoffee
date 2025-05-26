@@ -31,7 +31,7 @@ const OrderItemSchema = new mongoose.Schema({
   },
 
   // ราคาต่อหน่วยของสินค้า ณ เวลาสั่ง
-  Unit_price: {
+  Unit_price: { // คงชื่อ Unit_price ตามที่คุณใช้ใน schema เดิมและที่เห็นในภาพ database
     type: Number,
     required: true
   },
@@ -41,7 +41,14 @@ const OrderItemSchema = new mongoose.Schema({
     type: String,
     enum: ['รอดำเนินการ', 'กำลังเตรียม', 'พร้อมรับ', 'เสร็จสมบูรณ์'],
     default: 'รอดำเนินการ'
+  },
+
+  // << ----- START: เพิ่ม field options ----- >>
+  options: {
+    type: Object // เก็บ options ที่มาจาก frontend เช่น { temperature: "hot", beans: "house", ... }
   }
+  // << ----- END: เพิ่ม field options ----- >>
+
 }, { timestamps: true }); // เพิ่ม createdAt, updatedAt อัตโนมัติ
 
 // ---------- pre-save Hook ----------
@@ -53,9 +60,9 @@ OrderItemSchema.pre('save', async function (next) {
   try {
     // เพิ่มเลขลำดับของ order_item_id ทีละ 1
     const counter = await Counter.findOneAndUpdate(
-      { id: 'order_item_id' },       // ชื่อ key ของ counter นี้
-      { $inc: { seq: 1 } },          // เพิ่มค่าทีละ 1
-      { new: true, upsert: true }    // สร้างเอกสารถ้ายังไม่มี
+      { id: 'order_item_id' },      // ชื่อ key ของ counter นี้
+      { $inc: { seq: 1 } },         // เพิ่มค่าทีละ 1
+      { new: true, upsert: true }   // สร้างเอกสารถ้ายังไม่มี
     );
 
     // กำหนดค่าให้กับ order_item_id
