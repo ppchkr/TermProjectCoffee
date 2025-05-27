@@ -16,8 +16,6 @@ const productRoutes = require('./routes/product');
 const paymentRoutes = require('./routes/payment');
 const userRoutes = require('./routes/user');
 
-// เพิ่ม import route cart
-const cartRoutes = require('./routes/cart');
 
 app.use(express.json()); 
 app.use(cors());
@@ -38,7 +36,7 @@ app.use('/api/product', productRoutes);
 app.use('/api/payment', paymentRoutes);
 app.use('/api/user', userRoutes);
 
-app.use('/api/cart', cartRoutes);
+
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
